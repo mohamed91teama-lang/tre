@@ -34,17 +34,32 @@ jobs:
       - name: Cache Buildozer directory
         uses: actions/cache@v4
         with:
-          path: .buildozer
-          key: ${{ runner.os }}-buildozer-${{ hashFiles('buildozer.spec') }}
+          path: |
+            .buildozer
+            **/buildozer/.buildozer
+            */.buildozer
+          key: ${{ runner.os }}-buildozer-${{ hashFiles('**/buildozer.spec') }}
           restore-keys: |
             ${{ runner.os }}-buildozer-
 
       - name: Build APK with Buildozer
         run: |
-          yes | buildozer -v android debug
+          SPEC_PATH=$(find . -maxdepth 3 -name "buildozer.spec" -print -quit)
+          if [ -z "$SPEC_PATH" ]; then
+            echo "ERROR: buildozer.spec not found in repository! Make sure you uploaded all files from LaserGuide_Android."
+            ls -la
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SPEC_PATH")
+          echo "Found buildozer.spec in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          yes | buildozer -v android debug || true
+          if [ ! -f bin/*.apk ]; then
+            buildozer -v android debug
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: LaserGuide-APK
-          path: bin/*.apk
+          path: "**/bin/*.apk"
